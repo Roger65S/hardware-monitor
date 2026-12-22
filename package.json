@@ -1,0 +1,17 @@
+{
+  "name": "hardware-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A glassy hardware monitor for Windows 11, with history, stress tests, overclocking and a connection for AI apps.",
+  "license": "MIT",
+  "os": [
+    "win32"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node launch.mjs",
+    "test": "node test/run.mjs"
+  }
+}

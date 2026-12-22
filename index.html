@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071d1f">
+<title>Hardware Monitor</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="desk" aria-hidden="true"></div>
+
+<header>
+  <div class="who">
+    <h1 id="pc">Hardware Monitor</h1>
+    <p id="summary" role="status">Starting the readings…</p>
+  </div>
+  <div class="when" id="when" hidden>
+    <button id="earlier" type="button" aria-label="Earlier">‹</button>
+    <label><span class="sr">Go to a day and time</span><input id="goto" type="datetime-local"></label>
+    <button id="later" type="button" aria-label="Later">›</button>
+  </div>
+  <button id="live" type="button" hidden>Back to live</button>
+  <fieldset class="range">
+    <legend class="sr">Time shown on the graphs</legend>
+    <label><input type="radio" name="range" value="60" checked><span>1 min</span></label>
+    <label><input type="radio" name="range" value="300"><span>5 min</span></label>
+    <label><input type="radio" name="range" value="900"><span>15 min</span></label>
+    <label><input type="radio" name="range" value="3600"><span>1 hour</span></label>
+    <label><input type="radio" name="range" value="86400"><span>1 day</span></label>
+    <label><input type="radio" name="range" value="604800"><span>7 days</span></label>
+    <label><input type="radio" name="range" value="2592000"><span>30 days</span></label>
+  </fieldset>
+  <label class="glass" title="Glass, from clear to frosted"><span>Glass</span><input id="glass" type="range" min="0" max="100" value="45" aria-label="Glass, from clear to frosted"></label>
+  <div class="tools">
+    <button id="records-open" type="button">Records</button>
+    <button id="specs-open" type="button">Specs</button>
+    <button id="stress-open" type="button">Stress test</button>
+    <button id="ai-open" type="button">AI apps</button>
+    <button id="saving" type="button">History</button>
+  </div>
+  <div class="window" id="window" hidden>
+    <button type="button" data-window="minimize" aria-label="Minimize"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10"/></svg></button>
+    <button type="button" data-window="maximize" aria-label="Maximize"><svg viewBox="0 0 10 10" aria-hidden="true"><path class="grow" d="M.5 .5h9v9h-9z"/><path class="shrink" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
+    <button type="button" data-window="close" aria-label="Close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5 .5l9 9M9.5 .5l-9 9"/></svg></button>
+  </div>
+</header>
+<div id="edge" aria-hidden="true" hidden></div>
+
+<section class="panel testing" id="testing" aria-labelledby="h-testing" hidden>
+  <h2 id="h-testing"></h2>
+  <p id="test-now" role="status"></p>
+  <div class="bar"><i id="test-bar"></i></div>
+  <button id="test-stop" type="button">Stop</button>
+</section>
+
+<main>
+  <section class="panel processor" aria-labelledby="h-cpu">
+    <div class="title"><h2 id="h-cpu">Processor</h2><p id="cpu-name"></p></div>
+    <div class="hero">
+      <p class="big"><b id="cpu">–</b><span>%</span></p>
+      <dl class="facts stack">
+        <div><dt>Speed</dt><dd id="cpu-ghz">–</dd></div>
+        <div><dt>Power</dt><dd id="cpu-w">–</dd></div>
+        <div><dt>Peak load</dt><dd id="cpu-peak">–</dd></div>
+      </dl>
+    </div>
+    <div class="tubes" id="tubes"></div>
+    <div class="charts">
+      <figure><figcaption>Load</figcaption><div class="plot" data-chart="cpu"></div></figure>
+      <figure><figcaption>Power</figcaption><div class="plot" data-chart="cpuW"></div></figure>
+      <figure><figcaption>Using it most</figcaption><ol class="mini" id="cpu-top"></ol></figure>
+    </div>
+  </section>
+
+  <section class="panel graphics" aria-labelledby="h-gpu">
+    <div class="title"><h2 id="h-gpu">Graphics card</h2><p id="gpu-name"></p><button id="tune-open" type="button">Overclock</button></div>
+    <div class="hero">
+      <p class="big"><b id="gpu">–</b><span>%</span></p>
+      <dl class="facts pair">
+        <div><dt>Core clock</dt><dd id="gpu-mhz">–</dd></div>
+        <div><dt>Memory clock</dt><dd id="gpu-memmhz">–</dd></div>
+        <div><dt>Power</dt><dd id="gpu-w">–</dd></div>
+        <div><dt>Fan speed</dt><dd id="gpu-fan">–</dd></div>
+      </dl>
+    </div>
+    <figure><figcaption>Load</figcaption><div class="plot" data-chart="gpu"></div></figure>
+    <figure><figcaption>Power</figcaption><div class="plot" data-chart="gpuW"></div></figure>
+    <div class="meter"><p><span>Graphics memory</span><b id="vram">–</b></p><div class="bar"><i id="vram-bar"></i></div></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-temp">
+    <div class="title"><h2 id="h-temp">Temperatures</h2>
+      <div class="range units" role="radiogroup" aria-label="Show temperatures in"><label><input type="radio" name="unit" value="c" aria-label="Celsius" checked><span>°C</span></label><label><input type="radio" name="unit" value="f" aria-label="Fahrenheit"><span>°F</span></label></div></div>
+    <ul class="keys" id="temps"></ul>
+    <div class="plot" data-chart="temps"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-mem">
+    <div class="title"><h2 id="h-mem">Memory</h2><p id="mem-name"></p></div>
+    <div class="line"><p class="big mid"><b id="mem">–</b><span id="mem-of"></span></p><button id="free-open" type="button">Free up</button></div>
+    <div class="plot" data-chart="mem"></div>
+    <dl class="facts row">
+      <div><dt>Free</dt><dd id="mem-free">–</dd></div>
+      <div><dt>Cached</dt><dd id="mem-cache">–</dd></div>
+      <div><dt>Reserved</dt><dd id="mem-commit">–</dd></div>
+    </dl>
+    <div class="most"><h3>Using it most</h3><ol class="mini" id="mem-top"></ol></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-disk">
+    <div class="title"><h2 id="h-disk">Drive</h2><p id="disk-name"></p><button id="writing" type="button">See all</button></div>
+    <ul class="keys" id="disk-keys"></ul>
+    <div class="plot" data-chart="disk"></div>
+    <div id="volumes"></div>
+    <div class="most"><h3>Being written now</h3><ol class="mini" id="file-top"></ol></div>
+  </section>
+
+  <section class="panel apps" aria-labelledby="h-apps">
+    <div class="title"><h2 id="h-apps">Busiest apps</h2><p id="apps-count"></p><button id="reset-open" type="button">Reset</button></div>
+    <div id="apps-box"><table>
+      <thead><tr>
+        <th scope="col">App</th>
+        <th scope="col" aria-sort="descending"><button type="button" data-sort="cpu">Processor</button></th>
+        <th scope="col"><button type="button" data-sort="mem">Memory</button></th>
+        <th scope="col"><button type="button" data-sort="gpu">Graphics</button></th>
+      </tr></thead>
+      <tbody id="apps"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel network" aria-labelledby="h-net">
+    <div class="traffic">
+    <div class="title"><h2 id="h-net">Network</h2><p id="net-name"></p></div>
+    <ul class="keys" id="net-keys"></ul>
+    <div class="plot" data-chart="net"></div>
+    <dl class="facts row">
+      <div><dt>Connection speed</dt><dd id="net-link">–</dd></div>
+      <div><dt>Peak download</dt><dd id="net-peak">–</dd></div>
+    </dl>
+    </div>
+    <div class="going">
+      <div class="title"><h3>Where it’s going</h3><p id="going-count"></p><button id="all" type="button">See all</button></div>
+      <div id="map"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="records" aria-labelledby="h-records">
+  <div class="title"><h2 id="h-records">Records</h2>
+    <fieldset class="range">
+      <legend class="sr">Records from</legend>
+      <label><input type="radio" name="since" value="0"><span>Today</span></label>
+      <label><input type="radio" name="since" value="7"><span>7 days</span></label>
+      <label><input type="radio" name="since" value="30"><span>30 days</span></label>
+      <label><input type="radio" name="since" value="90" checked><span>All</span></label>
+    </fieldset>
+    <button id="records-close" type="button">Close</button></div>
+  <p class="note" id="records-note" role="status"></p>
+  <div class="scroll" tabindex="0" aria-label="Records">
+    <h3>Highs and lows</h3>
+    <table class="best">
+      <thead><tr><th scope="col">Measure</th><th scope="col">Highest</th><th scope="col">When</th><th scope="col">Average</th><th scope="col">Lowest</th></tr></thead>
+      <tbody id="best"></tbody>
+    </table>
+    <p class="note">Highest is the top single second. Lowest is the quietest full minute. Choose a time to see everything as it was then.</p>
+    <h3>Longest busy stretches</h3>
+    <table class="stretches">
+      <thead><tr><th scope="col">Staying at or above</th><th scope="col">Longest in a row</th><th scope="col">Started</th><th scope="col">All together</th></tr></thead>
+      <tbody id="stretches"></tbody>
+    </table>
+    <p class="note" id="core-note"></p>
+    <h3>Moved in total</h3>
+    <dl class="facts row" id="totals"></dl>
+    <h3>Apps that used the most</h3>
+    <table class="used">
+      <thead><tr><th scope="col">App</th><th scope="col">Processor</th><th scope="col">Memory</th><th scope="col">Graphics</th><th scope="col">Among the busiest for</th></tr></thead>
+      <tbody id="used"></tbody>
+    </table>
+    <p class="note">Processor and graphics are averages over the whole time. Memory is the average while the app was among the busiest.</p>
+    <h3>What crashed</h3>
+    <table class="crashes">
+      <thead><tr><th scope="col">What</th><th scope="col">Times</th><th scope="col">Last time</th><th scope="col">Just before the last one</th></tr></thead>
+      <tbody id="crashes"></tbody>
+    </table>
+    <p class="note" id="crash-note"></p>
+  </div>
+</dialog>
+
+<dialog id="specs" aria-labelledby="h-specs">
+  <div class="title"><h2 id="h-specs">What’s inside this PC</h2><button id="specs-copy" type="button" hidden>Copy as text</button><button id="specs-close" type="button">Close</button></div>
+  <p class="note" id="specs-note" role="status">Reading your hardware. This takes a few seconds.</p>
+  <div class="scroll" id="specs-list" tabindex="0" aria-label="Hardware details"></div>
+</dialog>
+
+<dialog id="stress" aria-labelledby="h-stress">
+  <div class="title"><h2 id="h-stress">Stress test</h2><button id="stress-close" type="button">Close</button></div>
+  <fieldset class="parts">
+    <legend>Part to test</legend>
+    <label><input type="radio" name="part" value="cpu" checked><span><b>Processor</b><small data-last="cpu"></small></span></label>
+    <label><input type="radio" name="part" value="gpu"><span><b>Graphics card</b><small data-last="gpu"></small></span></label>
+    <label><input type="radio" name="part" value="mem"><span><b>Memory</b><small data-last="mem"></small></span></label>
+    <label><input type="radio" name="part" value="disk"><span><b>Drive</b><small data-last="disk"></small></span></label>
+  </fieldset>
+  <fieldset class="range">
+    <legend>How long</legend>
+    <label><input type="radio" name="long" value="60" checked><span>1 min</span></label>
+    <label><input type="radio" name="long" value="300"><span>5 min</span></label>
+    <label><input type="radio" name="long" value="900"><span>15 min</span></label>
+    <label><input type="radio" name="long" value="1800"><span>30 min</span></label>
+  </fieldset>
+  <p id="part-note"></p>
+  <p class="note">Save your work first, because a weak part can freeze the PC. The test stops by itself if the graphics card or drive gets too hot, or if you close this window. It isn’t added to your history.</p>
+  <p class="go"><button id="stress-start" type="button">Start test</button><span id="stress-problem" role="alert"></span></p>
+</dialog>
+
+<dialog id="tune" aria-labelledby="h-tune">
+  <div class="title"><h2 id="h-tune">Overclock the graphics card</h2><button id="tune-close" type="button">Close</button></div>
+  <p id="tune-now" role="status"></p>
+  <div class="scroll" tabindex="0" aria-label="Overclocking">
+  <div id="tune-keep" hidden><p id="tune-keep-text" role="alert"></p><p class="go"><button id="tune-yes" type="button">Keep these settings</button><button id="tune-back" type="button">Go back</button></p></div>
+  <div id="tune-auto">
+    <h3>Find the best speed for me</h3>
+    <p class="note" id="auto-note">Raises the speed in small steps and tests each one, then steps back from the first sign of trouble. It takes about 7 minutes, and you choose whether to keep what it finds.</p>
+    <ol id="auto-log" hidden></ol>
+    <p class="go"><button id="auto-start" type="button" disabled>Start</button></p>
+  </div>
+  <form id="tune-form">
+    <h3>Set it by hand</h3>
+    <label class="slide"><span>Core speed</span><input id="tune-core" type="range" step="15" disabled><output id="tune-core-out"></output></label>
+    <label class="slide"><span>Memory speed</span><input id="tune-mem" type="range" step="50" disabled><output id="tune-mem-out"></output></label>
+    <label class="slide"><span>Power limit</span><input id="tune-power" type="range" step="5" disabled><output id="tune-power-out"></output></label>
+    <p class="go"><button id="tune-apply" type="submit" disabled>Apply</button><button id="tune-normal" type="button" disabled>Back to normal</button></p>
+  </form>
+  <section id="tune-compare" aria-labelledby="h-compare">
+    <h3 id="h-compare">Before and after</h3>
+    <div id="scene" hidden></div>
+    <p class="note" id="compare-note"></p>
+    <table id="compare" hidden>
+      <thead><tr><th scope="col">Test</th><th scope="col">Normal</th><th scope="col">Overclocked</th><th scope="col">Change</th></tr></thead>
+      <tbody id="compare-rows"></tbody>
+    </table>
+    <p class="go"><button id="compare-go" type="button" disabled>Compare</button></p>
+  </section>
+  <p class="note">Save your work first. Too much speed can crash games or freeze the PC, and a restart always brings back normal speed. Windows asks for your permission before the first change.</p>
+  </div>
+</dialog>
+
+<dialog id="tidy" aria-labelledby="h-tidy">
+  <div class="title"><h2 id="h-tidy"></h2><button id="tidy-close" type="button">Close</button></div>
+  <p id="tidy-intro"></p>
+  <p class="go" id="trim-line"><button id="trim" type="button">Free up memory now</button><span id="trim-said" role="status"></span></p>
+  <div class="scroll" id="tidy-lists" tabindex="0" aria-label="What’s running"></div>
+  <p class="go"><button id="tidy-go" type="button" disabled>Close apps</button><button id="tidy-force" type="button" hidden>Force them to close</button><span id="tidy-said" role="status"></span></p>
+</dialog>
+
+<dialog id="ai" aria-labelledby="h-ai">
+  <div class="title"><h2 id="h-ai">AI apps</h2><button id="ai-close" type="button">Close</button></div>
+  <p>AI apps can check what’s free here before they start heavy work, then run less at once or wait. They can only look, and can’t close or slow down your other apps.</p>
+  <h3>What they’d be told now</h3>
+  <p id="ai-advice" role="status"></p>
+  <h3>Work they’ve reserved room for</h3>
+  <ul id="ai-reserved"></ul>
+  <h3>Connect another app</h3>
+  <p class="note">In the app’s settings, look for MCP servers or connectors, add a local one, and paste this in.</p>
+  <pre id="ai-config" tabindex="0"></pre>
+  <p class="go"><button id="ai-copy" type="button">Copy</button></p>
+</dialog>
+
+<dialog id="keep" aria-labelledby="h-keep">
+  <div class="title"><h2 id="h-keep">Saved history</h2><button id="keep-close" type="button">Close</button></div>
+  <p id="keep-facts"></p>
+  <label class="check"><input id="recording" type="checkbox"><span>Record history, even when this window is closed</span></label>
+  <label class="check"><input id="strip" type="checkbox"><span>Show usage on the taskbar when this window is closed</span></label>
+  <p class="note">Saved once a minute: load, temperatures, speeds, the busiest apps and which companies they connect to. It never records what you type or which pages you visit, and it stays on this PC.</p>
+  <p class="erase"><button id="forget" type="button">Delete all history</button><span id="forget-ask" hidden>This can’t be undone. <button id="forget-yes" type="button">Delete it</button> <button id="forget-no" type="button">Keep it</button></span></p>
+</dialog>
+
+<dialog id="writes" aria-labelledby="h-writes">
+  <div class="title"><h2 id="h-writes">What’s being written</h2><button id="writes-close" type="button">Close</button></div>
+  <div class="scroll">
+    <h3>Files changing on this drive</h3>
+    <table class="files">
+      <thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">Changes, last 10 s</th></tr></thead>
+      <tbody id="files"></tbody>
+    </table>
+    <p class="note" id="files-note"></p>
+    <h3>Apps moving the most data</h3>
+    <table class="movers">
+      <thead><tr><th scope="col">App</th><th scope="col">Reading</th><th scope="col">Writing</th></tr></thead>
+      <tbody id="movers"></tbody>
+    </table>
+    <p class="note">Windows also counts data an app passes between its own parts, so browsers and chat apps can show more than the drive’s total.</p>
+  </div>
+</dialog>
+
+<dialog id="list" aria-labelledby="h-list">
+  <div class="title"><h2 id="h-list">Open connections</h2><p id="list-count"></p><button id="close" type="button">Close</button></div>
+  <p class="note">Voice and video calls, and some streaming, use a kind of connection Windows does not list, so they are missing here. Cloudflare, Fastly, Akamai and the cloud companies carry traffic for many other sites and apps.</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">App</th><th scope="col">Going to</th><th scope="col">Address</th><th scope="col">Connections</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</dialog>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
